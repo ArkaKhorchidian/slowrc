@@ -159,3 +159,20 @@ def test_cache_refreshes_when_the_tool_changes(home):
     out = subprocess.run([sh.path, "-i", "-c", "echo $PYENV_ROOT"], capture_output=True, text=True,
                          stdin=subprocess.DEVNULL).stdout
     assert out.strip().endswith(".pyenv2") and ".pyenv2" in cache.read_text()
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_fix_writes_through_a_symlinked_rc_file(home, shell):
+    h, info = home(shell)
+    rc = info["rc"]
+    real_rc = h / "dotfiles" / rc.name.lstrip(".")
+    real_rc.parent.mkdir()
+    rc.rename(real_rc)
+    rc.symlink_to(real_rc)
+    original = real_rc.read_bytes()
+    sh = detect_shell(shell, login=False)
+    applied, problems, _ = fixmod.apply(analyze(sh, trace(sh)), sh)
+    assert problems == [] and applied
+    assert rc.is_symlink() and rc.resolve() == real_rc
+    assert fixmod.MARK_BEGIN in real_rc.read_text()
+    assert fixmod.undo() and rc.is_symlink() and real_rc.read_bytes() == original

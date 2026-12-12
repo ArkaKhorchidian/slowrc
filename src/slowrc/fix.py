@@ -151,10 +151,13 @@ def apply(findings: list[Finding], sh: Shell) -> tuple[list[Finding], list[str],
         new = nl.join(lines)
         if not trailing and new.endswith(nl):
             new = new[: -len(nl)]
-        tmp = path.with_name(f".{path.name}.slowrc-tmp")
+        # write through symlinks (dotfiles managers link ~/.zshrc into a repo); replacing the
+        # link itself would orphan the real file and turn the link into a plain copy
+        target = path.resolve()
+        tmp = target.with_name(f".{target.name}.slowrc-tmp")
         tmp.write_bytes(new.encode("utf-8", errors="surrogateescape"))
-        shutil.copymode(path, tmp)
-        os.replace(tmp, path)
+        shutil.copymode(target, tmp)
+        os.replace(tmp, target)
         applied += ok
 
     try:
